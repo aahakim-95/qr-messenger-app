@@ -26,7 +26,7 @@ const client = twilio(
 /* ---------- health route ---------- */
 
 app.get("/", (req, res) => {
-  res.send("SMS server is running ✅");
+  res.send("SMS server running ✅");
 });
 
 /* ---------- sms endpoint ---------- */

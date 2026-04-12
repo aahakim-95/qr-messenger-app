@@ -1,19 +1,56 @@
-import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState } from "react";
+import { supabase } from "./supabase";
+import { QRCodeCanvas } from "qrcode.react";
 
 export default function QRPage() {
-  const formUrl = "https://qr-messenger-app.vercel.app/form";
+  const [lists, setLists] = useState([]);
+  const [selectedList, setSelectedList] = useState("");
+
+  useEffect(() => {
+    loadLists();
+  }, []);
+
+  async function loadLists() {
+    const { data } = await supabase
+      .from("lists")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    setLists(data || []);
+  }
+
+  const selectedListObj = lists.find(l => l.id === selectedList);
+
+const formUrl = selectedList
+  ? `${window.location.origin}/form?list=${selectedList}&name=${encodeURIComponent(selectedListObj?.name || "")}`
+  : "";
 
   return (
-    <div style={{ padding: 40 }}>
-      <h1>QR Code Generator</h1>
+    <div>
+      <h2>QR Generator</h2>
 
-      <p>Scan to open signup form:</p>
+      <select
+        value={selectedList}
+        onChange={e => setSelectedList(e.target.value)}
+      >
+        <option value="">Select List</option>
+        {lists.map(l => (
+          <option key={l.id} value={l.id}>
+            {l.name}
+          </option>
+        ))}
+      </select>
 
-      <QRCodeSVG value={formUrl} size={220} />
+      <br /><br />
 
-      <p style={{ marginTop: 20 }}>
-        {formUrl}
-      </p>
+      {selectedList && (
+        <>
+          <QRCodeCanvas value={formUrl} size={220} />
+          <p style={{ marginTop: 10 }}>
+            {formUrl}
+          </p>
+        </>
+      )}
     </div>
   );
 }

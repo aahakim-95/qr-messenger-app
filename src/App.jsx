@@ -1,163 +1,163 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { supabase } from "./supabase";
+import logo from "./assets/pulsetext-logo.png";
 
-function ContactsPage() {
-  const raw = localStorage.getItem("contacts");
-  const contacts = raw ? JSON.parse(raw) : [];
-
-  if (contacts.length === 0) {
-    return <div><h1>Contacts</h1><p>No contacts yet.</p></div>;
-  }
-
-  return (
-    <div>
-      <h1>Contacts</h1>
-      {contacts.map(c => (
-        <div key={c.id} style={{ border: "1px solid #ccc", padding: 10, margin: 10 }}>
-          <div><strong>{c.name}</strong></div>
-          <div>{c.phone}</div>
-          <div>{c.list}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ListsPage() {
-  const raw = localStorage.getItem("contacts");
-  const contacts = raw ? JSON.parse(raw) : [];
-
-  const groups = {};
-  contacts.forEach(c => {
-    const k = c.list || "Unassigned";
-    if (!groups[k]) groups[k] = [];
-    groups[k].push(c);
-  });
-
-  const names = Object.keys(groups);
-
-  if (names.length === 0) {
-    return <div><h1>Lists</h1><p>No lists yet.</p></div>;
-  }
-
-  return (
-    <div>
-      <h1>Lists</h1>
-      {names.map(name => (
-        <div key={name} style={{ border: "2px solid #444", padding: 10, margin: 10 }}>
-          <strong>{name}</strong>
-          {groups[name].map(m => (
-            <div key={m.id}>{m.name}</div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function MessagesPage() {
-  const raw = localStorage.getItem("contacts");
-  const contacts = raw ? JSON.parse(raw) : [];
-
-  const groups = {};
-  contacts.forEach(c => {
-    const k = c.list || "Unassigned";
-    if (!groups[k]) groups[k] = [];
-    groups[k].push(c);
-  });
-
-  const names = Object.keys(groups);
-
-  const [listName, setListName] = useState(names[0] || "");
-  const [text, setText] = useState("");
-  const [status, setStatus] = useState("");
-
-  async function sendSMS() {
-    if (!listName || !text) {
-      setStatus("Choose list and message");
-      return;
-    }
-
-    const people = groups[listName];
-
-    for (const p of people) {
-      await fetch("https://qr-messenger-app.onrender.com/send-sms", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          to: p.phone,
-          message: text
-        })
-      });
-    }
-
-    setStatus("SMS sent to " + people.length + " contacts ✅");
-  }
-
-  return (
-    <div>
-      <h1>Messages</h1>
-
-      <div>
-        <label>List</label><br/>
-        <select value={listName} onChange={e => setListName(e.target.value)}>
-          {names.map(n => <option key={n}>{n}</option>)}
-        </select>
-      </div>
-
-      <br/>
-
-      <textarea
-        rows={4}
-        style={{ width: 320 }}
-        value={text}
-        onChange={e => setText(e.target.value)}
-      />
-
-      <br/><br/>
-
-      <button onClick={sendSMS}>Send SMS</button>
-
-      {status && <p>{status}</p>}
-    </div>
-  );
-}
-
-const btnStyle = { width: "100%", padding: 8 };
+import Auth from "./Auth";
+import ContactsPage from "./ContactsPage";
+import TemplatesPage from "./TemplatesPage";
+import SMSPage from "./SMSPage";
+import QRPage from "./QRPage";
+import ListsPage from "./ListsPage";
+import Dashboard from "./Dashboard";
 
 export default function App() {
+  const [session, setSession] = useState(null);
   const [page, setPage] = useState("Dashboard");
 
-  let content = <h1>Dashboard</h1>;
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => setSession(session)
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  async function logout() {
+    await supabase.auth.signOut();
+  }
+
+  /* ================= AUTH PAGE ================= */
+
+  if (!session) {
+    return (
+      <div style={styles.authPage}>
+        <img src={logo} alt="PulseText" style={styles.authLogo} />
+        <Auth />
+      </div>
+    );
+  }
+
+  /* ================= PAGE ROUTING ================= */
+
+  let content;
+
+  if (page === "Dashboard") content = <Dashboard />;
   if (page === "Contacts") content = <ContactsPage />;
   if (page === "Lists") content = <ListsPage />;
-  if (page === "Messages") content = <MessagesPage />;
+  if (page === "Templates") content = <TemplatesPage />;
+  if (page === "Messages") content = <SMSPage />;
+  if (page === "QR") content = <QRPage />;
+
+  /* ================= MAIN APP ================= */
 
   return (
-    <div style={{ display: "flex", fontFamily: "sans-serif" }}>
-      <div style={{
-        width: 220,
-        borderRight: "1px solid #ddd",
-        padding: 12,
-        display: "flex",
-        flexDirection: "column",
-        gap: 10
-      }}>
-        <button style={btnStyle} onClick={() => setPage("Dashboard")}>Dashboard</button>
-        <button style={btnStyle} onClick={() => setPage("Contacts")}>Contacts</button>
-        <button style={btnStyle} onClick={() => setPage("Lists")}>Lists</button>
-        <button style={btnStyle} onClick={() => setPage("Messages")}>Messages</button>
+    <div style={styles.wrapper}>
+      {/* Top Bar */}
+      <div style={styles.topbar}>
+        <img src={logo} alt="PulseText" style={styles.logo} />
 
-        <Link to="/qr" style={{ width: "100%" }}>
-          <button style={btnStyle}>QR Code</button>
-        </Link>
+        <button onClick={logout} style={styles.logoutBtn}>
+          Logout
+        </button>
       </div>
 
-      <div style={{ padding: 20, flex: 1 }}>
+      {/* Navigation */}
+      <div style={styles.nav}>
+        {["Dashboard","Contacts","Lists","Templates","Messages","QR"].map(p => (
+          <div
+            key={p}
+            onClick={() => setPage(p)}
+            style={{
+              ...styles.navItem,
+              borderBottom:
+                page === p
+                  ? "3px solid #2563eb"
+                  : "3px solid transparent",
+              color: page === p ? "#2563eb" : "#374151"
+            }}
+          >
+            {p}
+          </div>
+        ))}
+      </div>
+
+      {/* Page Content */}
+      <div style={styles.content}>
         {content}
       </div>
     </div>
   );
 }
+
+const styles = {
+  /* ---------- AUTH PAGE ---------- */
+
+  authPage: {
+    minHeight: "100vh",
+    background: "#f3f4f6",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24
+  },
+
+  authLogo: {
+    height: 48,
+    marginBottom: 40
+  },
+
+  /* ---------- APP ---------- */
+
+  wrapper: {
+    minHeight: "100vh",
+    background: "#f9fafb",
+    fontFamily: "Inter, system-ui, sans-serif"
+  },
+
+  topbar: {
+    background: "white",
+    padding: "14px 32px",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    boxShadow: "0 1px 4px rgba(0,0,0,0.05)"
+  },
+
+  logo: {
+    height: 56
+  },
+
+  logoutBtn: {
+    background: "#ef4444",
+    border: "none",
+    padding: "8px 16px",
+    borderRadius: 8,
+    color: "white",
+    cursor: "pointer"
+  },
+
+  nav: {
+    display: "flex",
+    background: "white",
+    padding: "0 32px",
+    gap: 28,
+    borderBottom: "1px solid #e5e7eb"
+  },
+
+  navItem: {
+    padding: "16px 0",
+    cursor: "pointer",
+    fontWeight: 500
+  },
+
+  content: {
+    padding: 32,
+    maxWidth: 1100,
+    margin: "0 auto"
+  }
+};
